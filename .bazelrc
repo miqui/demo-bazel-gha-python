@@ -1,0 +1,4 @@
+common --enable_bzlmod
+build --keep_going
+build --test_output=errors
+test --test_output=errors

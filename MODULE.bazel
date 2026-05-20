@@ -1,0 +1,17 @@
+module(
+    name = "demo_bazel_gha_python",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_python", version = "1.0.0")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(
+    python_version = "3.11",
+)
+python.toolchain(
+    python_version = "3.11",
+)
+use_repo(python, "python_3_11", "pythons_hub")
+
+register_toolchains("@pythons_hub//:all")

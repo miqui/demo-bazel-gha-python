@@ -1,0 +1,84 @@
+name: ci-bazel-demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Manual demo scenario to illustrate target-aware execution
+        required: true
+        default: leaf_app_change
+        type: choice
+        options:
+          - leaf_app_change
+          - shared_lib_change
+          - full_repo
+
+jobs:
+  bazel-target-aware-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Bazel via Bazelisk
+        uses: bazelbuild/setup-bazelisk@v3
+
+      - name: Explain demo contract
+        run: |
+          echo "This workflow is a manual MVP demo."
+          echo "It does NOT compute changed targets automatically."
+          echo "A presenter picks a scenario and this workflow runs the pre-selected Bazel targets for that scenario."
+          echo "Caching is intentionally out of scope for this MVP."
+
+      - name: Select impacted targets for scenario
+        id: scenario
+        shell: bash
+        run: |
+          set -euo pipefail
+          scenario="${{ inputs.scenario }}"
+          echo "scenario=${scenario}" >> "$GITHUB_OUTPUT"
+          case "$scenario" in
+            leaf_app_change)
+              echo "summary=Change is isolated to app/greet.py, so the demo runs the greet CLI target and its narrow CLI test target." >> "$GITHUB_OUTPUT"
+              printf 'targets<<EOF\n//app:greet_cli\n//tests:greet_cli_test\nEOF\n' >> "$GITHUB_OUTPUT"
+              ;;
+            shared_lib_change)
+              echo "summary=Change hits lib/messages.py, so rebuild the owning shared target plus the downstream fanout: formatter, both CLIs, and all relevant tests." >> "$GITHUB_OUTPUT"
+              printf 'targets<<EOF\n//lib:messages\n//lib:formatter\n//app:hello_cli\n//app:greet_cli\n//tests:messages_test\n//tests:formatter_test\n//tests:greet_cli_test\nEOF\n' >> "$GITHUB_OUTPUT"
+              ;;
+            full_repo)
+              echo "summary=Safety-first fallback for uncertain impact: build all demo libraries and CLIs, then run the full unit suite." >> "$GITHUB_OUTPUT"
+              printf 'targets<<EOF\n//lib:messages\n//lib:formatter\n//app:hello_cli\n//app:greet_cli\n//tests:unit\nEOF\n' >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unknown scenario: $scenario" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Show selected targets
+        run: |
+          echo "Scenario: ${{ steps.scenario.outputs.scenario }}"
+          echo "${{ steps.scenario.outputs.summary }}"
+          echo "Impacted targets:"
+          printf '%s\n' "${{ steps.scenario.outputs.targets }}"
+
+      - name: Run Bazel commands for selected targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          scenario="${{ steps.scenario.outputs.scenario }}"
+          case "$scenario" in
+            leaf_app_change)
+              bazel build //app:greet_cli
+              bazel test //tests:greet_cli_test
+              ;;
+            shared_lib_change)
+              bazel build //lib:messages //lib:formatter //app:hello_cli //app:greet_cli
+              bazel test //tests:messages_test //tests:formatter_test //tests:greet_cli_test
+              ;;
+            full_repo)
+              bazel build //lib:messages //lib:formatter //app:hello_cli //app:greet_cli
+              bazel test //tests:unit
+              ;;
+          esac

@@ -1,0 +1,17 @@
+load("@rules_python//python:py_library.bzl", "py_library")
+
+package(default_visibility = ["//visibility:public"])
+
+py_library(
+    name = "messages",
+    srcs = [
+        "__init__.py",
+        "messages.py",
+    ],
+)
+
+py_library(
+    name = "formatter",
+    srcs = ["formatter.py"],
+    deps = [":messages"],
+)

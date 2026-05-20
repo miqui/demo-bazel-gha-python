@@ -1,0 +1,32 @@
+name: ci-baseline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  baseline-python-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Explain baseline behavior
+        run: |
+          echo "Naive baseline: run the entire Python demo every time."
+          echo "This is intentionally simple for comparison with the Bazel workflow."
+
+      - name: Run all unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Smoke test hello CLI
+        run: python -m app.hello
+
+      - name: Smoke test greet CLI
+        run: python -m app.greet "Platform Team"
